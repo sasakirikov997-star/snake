@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Неоновая змейка</title>
+<meta name="claude:search" content="Неоновая змейка: мини-игра для телефона и компьютера. Управляйте свайпами, стрелками или кнопками, собирайте светлячков и ставьте рекорды.">
+<style>
+:root{--bg:#eef0fb;--board:#171338;--ink:#1d1944;--body:#19c9a6;--food:#ffcf3f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d0a24;--ink:#e9e7ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d0a24;--ink:#e9e7ff;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px;user-select:none;-webkit-user-select:none}
+main{width:min(100%,420px)}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h1{font-size:1.4rem;margin:0 0 8px}
+canvas{width:100%;aspect-ratio:1;border-radius:14px;background:var(--board);touch-action:none;display:block}
+p{text-align:center;min-height:1.4em;margin:12px 0}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:8px;justify-content:center}
+button{height:56px;border:2px solid var(--body);border-radius:14px;background:transparent;color:var(--ink);font-size:1.4rem;touch-action:manipulation}
+button:active{background:var(--body)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Неоновая змейка</h1><div id="score"></div></header>
+<canvas id="c" width="400" height="400" aria-label="Игровое поле"></canvas>
+<p id="msg" aria-live="polite">Свайпни или нажми стрелку, чтобы начать</p>
+<div class="pad">
+<span></span><button data-d="0,-1" aria-label="Вверх">▲</button><span></span>
+<button data-d="-1,0" aria-label="Влево">◀</button><button data-d="0,1" aria-label="Вниз">▼</button><button data-d="1,0" aria-label="Вправо">▶</button>
+</div>
+</main>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),N=20,S=20;
+let snake,dir,queue,food,score,timer=null,best=0;
+try{best=+localStorage.getItem('snakeBest')||0}catch(e){}
+function place(){do{food=[Math.random()*N|0,Math.random()*N|0]}while(snake.some(s=>s[0]===food[0]&&s[1]===food[1]))}
+function reset(){snake=[[8,10],[7,10],[6,10]];dir=[1,0];queue=[];score=0;place();draw()}
+function dot(p,col,r){x.fillStyle=col;x.shadowColor=col;x.shadowBlur=14;x.beginPath();x.roundRect(p[0]*S+1,p[1]*S+1,S-2,S-2,r);x.fill()}
+function draw(){
+x.clearRect(0,0,400,400);
+dot(food,'#ffcf3f',10);
+snake.forEach((s,i)=>dot(s,i?'#19c9a6':'#ff5fa2',6));
+document.getElementById('score').textContent='Счёт '+score+', рекорд '+best;
+}
+function step(){
+if(queue.length)dir=queue.shift();
+const h=[snake[0][0]+dir[0],snake[0][1]+dir[1]];
+const eat=h[0]===food[0]&&h[1]===food[1];
+const body=eat?snake:snake.slice(0,-1);
+if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||body.some(s=>s[0]===h[0]&&s[1]===h[1]))return over();
+snake.unshift(h);
+if(eat){score++;if(score>best){best=score;try{localStorage.setItem('snakeBest',best)}catch(e){}}place();run()}else snake.pop();
+draw();
+}
+function run(){clearInterval(timer);timer=setInterval(step,Math.max(75,170-score*4))}
+function over(){clearInterval(timer);timer=null;draw();document.getElementById('msg').textContent='Игра окончена! Свайпни, чтобы сыграть ещё';wait=Date.now()+600}
+let wait=0;
+function turn(d){
+if(Date.now()<wait)return;
+if(!timer){reset();if(d[0]!==-1)dir=d;document.getElementById('msg').textContent='Лови светлячков!';run();return}
+const last=queue.length?queue[queue.length-1]:dir;
+if(queue.length<2&&d[0]!==-last[0]&&d[1]!==-last[1])queue.push(d);
+}
+document.querySelectorAll('button').forEach(b=>{
+b.onpointerdown=()=>turn(b.dataset.d.split(',').map(Number));
+b.onclick=e=>{if(!e.detail)turn(b.dataset.d.split(',').map(Number))};
+});
+addEventListener('keydown',e=>{const d={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];if(d){e.preventDefault();turn(d)}});
+let start=null;
+c.onpointerdown=e=>{start=[e.clientX,e.clientY];c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(!start)return;const a=e.clientX-start[0],b=e.clientY-start[1];if(Math.max(Math.abs(a),Math.abs(b))<24)return;turn(Math.abs(a)>Math.abs(b)?[Math.sign(a),0]:[0,Math.sign(b)]);start=[e.clientX,e.clientY]};
+c.onpointerup=()=>start=null;
+reset();
+</script>
+</body>
+</html>
